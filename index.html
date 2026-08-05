@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#070816">
+  <meta name="description" content="Интерактивная визуализация отображения функции умножения на окружность.">
+  <title>Функции на окружности</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f4f5ff;
+      --muted: #9ea4c3;
+      --glass: rgba(13, 15, 35, .68);
+      --glass-strong: rgba(18, 21, 48, .9);
+      --edge: rgba(255, 255, 255, .1);
+      --cyan: #66f4ff;
+      --violet: #a978ff;
+      --pink: #ff5cbd;
+      --lime: #bcff6f;
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      overflow-x: hidden;
+      background:
+        radial-gradient(circle at 12% 5%, rgba(91, 65, 220, .24), transparent 34rem),
+        radial-gradient(circle at 88% 90%, rgba(0, 214, 255, .13), transparent 34rem),
+        #070816;
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .26;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.08'/%3E%3C/svg%3E");
+      mix-blend-mode: soft-light;
+    }
+
+    button, input { font: inherit; }
+    button { color: inherit; }
+
+    .app {
+      width: min(1500px, 100%);
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: clamp(18px, 3vw, 42px);
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 22px;
+    }
+
+    header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 28px;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 28px;
+      height: 1px;
+      background: currentColor;
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(30px, 4.7vw, 68px);
+      line-height: .94;
+      letter-spacing: -.055em;
+      font-weight: 760;
+    }
+
+    h1 span {
+      color: transparent;
+      background: linear-gradient(105deg, #fff 15%, var(--cyan) 48%, var(--violet) 78%, var(--pink));
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+
+    .intro {
+      max-width: 520px;
+      margin: 0 0 4px;
+      color: var(--muted);
+      font-size: clamp(13px, 1.2vw, 16px);
+      line-height: 1.55;
+    }
+
+    main {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 390px);
+      gap: 22px;
+    }
+
+    .stage, .panel {
+      position: relative;
+      border: 1px solid var(--edge);
+      border-radius: var(--radius);
+      background: var(--glass);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, .34), inset 0 1px rgba(255, 255, 255, .04);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .stage {
+      min-height: min(72vh, 820px);
+      overflow: hidden;
+      isolation: isolate;
+    }
+
+    .stage::before {
+      content: "";
+      position: absolute;
+      inset: -18%;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(72, 236, 255, .07), transparent 34%),
+        conic-gradient(from 190deg at 50% 50%, rgba(169, 120, 255, .08), transparent 18%, rgba(255, 92, 189, .05), transparent 55%, rgba(102, 244, 255, .08));
+      animation: ambient 18s linear infinite;
+    }
+
+    @keyframes ambient { to { transform: rotate(1turn) scale(1.04); } }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .formula {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .formula code {
+      padding: 9px 13px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 999px;
+      background: rgba(5, 7, 20, .66);
+      color: #ecedff;
+      font: 650 13px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, .24);
+    }
+
+    .pattern-name {
+      min-width: 0;
+      overflow: hidden;
+      color: rgba(255, 255, 255, .7);
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .08em;
+      text-overflow: ellipsis;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .stage-hint {
+      position: absolute;
+      left: 20px;
+      bottom: 17px;
+      color: rgba(214, 218, 246, .5);
+      font-size: 11px;
+      letter-spacing: .03em;
+      pointer-events: none;
+    }
+
+    .panel {
+      padding: 22px;
+      overflow: auto;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .panel h2 {
+      margin: 0;
+      font-size: 15px;
+      letter-spacing: -.01em;
+    }
+
+    .live {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .live i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--lime);
+      box-shadow: 0 0 12px var(--lime);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    .paused .live i { background: #7d829c; box-shadow: none; animation: none; }
+    @keyframes pulse { 50% { opacity: .35; transform: scale(.72); } }
+
+    .presets {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin-bottom: 24px;
+    }
+
+    .preset {
+      min-height: 64px;
+      padding: 11px 12px;
+      border: 1px solid var(--edge);
+      border-radius: 15px;
+      background: rgba(255, 255, 255, .035);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .2s, background .2s, transform .2s;
+    }
+
+    .preset:hover { transform: translateY(-2px); border-color: rgba(102, 244, 255, .38); background: rgba(102, 244, 255, .07); }
+    .preset.active { border-color: rgba(102, 244, 255, .55); background: linear-gradient(135deg, rgba(102, 244, 255, .12), rgba(169, 120, 255, .1)); }
+    .preset strong { display: block; margin-bottom: 3px; font-size: 13px; }
+    .preset small { color: var(--muted); font-size: 11px; }
+
+    .control { margin-top: 19px; }
+
+    .control-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 9px;
+      color: #d8dafa;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    output {
+      color: var(--cyan);
+      font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 18px;
+      margin: 0;
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 3px;
+      border-radius: 9px;
+      background: linear-gradient(90deg, var(--cyan), var(--violet));
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 3px;
+      border-radius: 9px;
+      background: linear-gradient(90deg, var(--cyan), var(--violet));
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      width: 17px;
+      height: 17px;
+      margin-top: -7px;
+      appearance: none;
+      -webkit-appearance: none;
+      border: 4px solid #0d1027;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 0 1px rgba(102, 244, 255, .6), 0 0 14px rgba(102, 244, 255, .55);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 11px;
+      height: 11px;
+      border: 4px solid #0d1027;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 0 1px rgba(102, 244, 255, .6), 0 0 14px rgba(102, 244, 255, .55);
+    }
+
+    .mode-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      margin-top: 21px;
+      padding: 13px 0 4px;
+      border-top: 1px solid rgba(255, 255, 255, .07);
+    }
+
+    .mode-copy strong { display: block; margin-bottom: 3px; font-size: 12px; }
+    .mode-copy small { display: block; color: var(--muted); font-size: 10px; line-height: 1.35; }
+
+    .switch { position: relative; flex: 0 0 auto; width: 44px; height: 25px; }
+    .switch input { position: absolute; opacity: 0; }
+    .switch span { position: absolute; inset: 0; border-radius: 99px; background: #2c304e; cursor: pointer; transition: .2s; }
+    .switch span::after { content: ""; position: absolute; width: 19px; height: 19px; top: 3px; left: 3px; border-radius: 50%; background: #fff; transition: .2s; }
+    .switch input:checked + span { background: linear-gradient(90deg, #24bfd5, #8a62ec); box-shadow: 0 0 20px rgba(91, 224, 255, .2); }
+    .switch input:checked + span::after { transform: translateX(19px); }
+    .switch input:focus-visible + span { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 44px;
+      gap: 9px;
+      margin-top: 21px;
+    }
+
+    .action {
+      min-height: 44px;
+      border: 1px solid var(--edge);
+      border-radius: 13px;
+      background: rgba(255, 255, 255, .045);
+      font-size: 12px;
+      font-weight: 750;
+      cursor: pointer;
+      transition: transform .2s, background .2s, border-color .2s;
+    }
+
+    .action:hover { transform: translateY(-1px); border-color: rgba(255, 255, 255, .22); background: rgba(255, 255, 255, .08); }
+    .action.primary { border-color: transparent; background: linear-gradient(110deg, #18bed2, #7957df 68%, #b14bc9); box-shadow: 0 10px 26px rgba(92, 79, 221, .27); }
+    .action.icon { font-size: 17px; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 20px;
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 10px 8px;
+      border: 1px solid rgba(255, 255, 255, .06);
+      border-radius: 12px;
+      background: rgba(4, 5, 17, .28);
+      text-align: center;
+    }
+
+    .stat b { display: block; overflow: hidden; color: #fff; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .stat span { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; letter-spacing: .05em; text-transform: uppercase; }
+
+    .explain {
+      margin: 19px 0 0;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255, 255, 255, .07);
+      color: var(--muted);
+      font-size: 10.5px;
+      line-height: 1.55;
+    }
+
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+
+    @media (max-width: 930px) {
+      .app { min-height: auto; }
+      header { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .intro { max-width: 700px; }
+      main { grid-template-columns: 1fr; }
+      .stage { min-height: min(74vh, 760px); }
+      .panel { overflow: visible; }
+    }
+
+    @media (max-width: 560px) {
+      .app { padding: 14px; gap: 16px; }
+      h1 { font-size: clamp(34px, 12.4vw, 58px); }
+      .intro { font-size: 12px; }
+      .stage { min-height: 58vh; border-radius: 20px; }
+      .panel { padding: 18px; border-radius: 20px; }
+      .stage-hint { display: none; }
+      .formula { top: 12px; left: 12px; right: 12px; }
+      .formula code { padding: 8px 10px; font-size: 11px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stage::before, .live i { animation: none; }
+      * { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app" id="app">
+    <header>
+      <div>
+        <div class="eyebrow">Математическая лаборатория</div>
+        <h1>Функции <span>на окружности</span></h1>
+      </div>
+      <p class="intro">Числовая прямая замкнута в круг. Каждая точка <b>x</b> соединяется с <b>y = (k·x) mod N</b> — и сотни простых отрезков складываются в живую геометрию.</p>
+    </header>
+
+    <main>
+      <section class="stage" id="stage" aria-label="Анимированная визуализация функции на окружности">
+        <canvas id="canvas"></canvas>
+        <div class="formula">
+          <code id="formula">y = (2,000 · x) mod 150</code>
+          <span class="pattern-name" id="patternName">Кардиоида</span>
+        </div>
+        <div class="stage-hint">Проведите по кругу горизонтально, чтобы менять множитель · Space — пауза · F — полный экран</div>
+      </section>
+
+      <aside class="panel" id="panel">
+        <div class="panel-head">
+          <h2>Управление узором</h2>
+          <span class="live"><i></i><span id="liveText">анимация</span></span>
+        </div>
+
+        <div class="presets" aria-label="Готовые формы">
+          <button class="preset active" data-factor="2" type="button"><strong>♡ Кардиоида</strong><small>k = 2,000 · сердце</small></button>
+          <button class="preset" data-factor="3" type="button"><strong>◒ Нефроид</strong><small>k = 3,000 · почка</small></button>
+          <button class="preset" data-factor="5" type="button"><strong>✦ Розетка</strong><small>k = 5,000 · лепестки</small></button>
+          <button class="preset" data-factor="7" type="button"><strong>◎ Орбита</strong><small>k = 7,000 · спираль</small></button>
+        </div>
+
+        <div class="control">
+          <label class="control-label" for="divisions"><span>Деления окружности</span><output id="divisionsOut">150</output></label>
+          <input id="divisions" type="range" min="20" max="500" step="1" value="150">
+        </div>
+
+        <div class="control">
+          <label class="control-label" for="factor"><span>Множитель k</span><output id="factorOut">2,000</output></label>
+          <input id="factor" type="range" min="0" max="12" step="0.001" value="2">
+        </div>
+
+        <div class="control">
+          <label class="control-label" for="speed"><span>Скорость</span><output id="speedOut">1,0×</output></label>
+          <input id="speed" type="range" min="0.1" max="3" step="0.1" value="1">
+        </div>
+
+        <div class="control">
+          <label class="control-label" for="glow"><span>Свечение линий</span><output id="glowOut">65%</output></label>
+          <input id="glow" type="range" min="0" max="100" step="1" value="65">
+        </div>
+
+        <div class="mode-row">
+          <div class="mode-copy"><strong>Плавная эволюция</strong><small>Множитель непрерывно меняется после построения</small></div>
+          <label class="switch" aria-label="Плавная эволюция"><input id="evolve" type="checkbox" checked><span></span></label>
+        </div>
+
+        <div class="actions">
+          <button class="action primary" id="play" type="button">❚❚&nbsp; Пауза</button>
+          <button class="action" id="random" type="button">Случайный</button>
+          <button class="action icon" id="fullscreen" type="button" aria-label="Полный экран" title="Полный экран">⛶</button>
+        </div>
+
+        <div class="stats" aria-live="polite">
+          <div class="stat"><b id="linesStat">0 / 150</b><span>отрезков</span></div>
+          <div class="stat"><b id="targetStat">0</b><span>y для x=1</span></div>
+          <div class="stat"><b id="fpsStat">60</b><span>кадров/с</span></div>
+        </div>
+
+        <p class="explain">При <b>k = 2</b> огибающая линий становится кардиоидой, при <b>k = 3</b> — нефроидом. Точки остаются равномерными, а модуль <b>N</b> «заворачивает» результат обратно на окружность.</p>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+      const canvas = $('canvas');
+      const ctx = canvas.getContext('2d', { alpha: true });
+      const stage = $('stage');
+      const app = $('app');
+      const controls = {
+        divisions: $('divisions'), factor: $('factor'), speed: $('speed'), glow: $('glow'),
+        evolve: $('evolve'), play: $('play'), random: $('random'), fullscreen: $('fullscreen')
+      };
+
+      const state = {
+        divisions: 150,
+        factor: 2,
+        speed: 1,
+        glow: .65,
+        progress: 0,
+        playing: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+        evolve: true,
+        lastTime: performance.now(),
+        holdUntil: 0,
+        fps: 60,
+        fpsSmooth: 60,
+        dragging: false,
+        dragStartX: 0,
+        dragStartFactor: 2
+      };
+
+      const ru = (number, digits = 0) => Number(number).toLocaleString('ru-RU', {
+        minimumFractionDigits: digits, maximumFractionDigits: digits
+      });
+
+      function patternName(k) {
+        if (Math.abs(k - 2) < .012) return 'Кардиоида';
+        if (Math.abs(k - 3) < .012) return 'Нефроид';
+        if (Math.abs(k - Math.round(k)) < .012) return `Таблица умножения × ${Math.round(k)}`;
+        return 'Переходная форма';
+      }
+
+      function syncUI() {
+        $('divisionsOut').textContent = state.divisions;
+        $('factorOut').textContent = ru(state.factor, 3);
+        $('speedOut').textContent = `${ru(state.speed, 1)}×`;
+        $('glowOut').textContent = `${Math.round(state.glow * 100)}%`;
+        $('formula').textContent = `y = (${ru(state.factor, 3)} · x) mod ${state.divisions}`;
+        $('patternName').textContent = patternName(state.factor);
+        $('targetStat').textContent = ru(state.factor % state.divisions, 3);
+        $('liveText').textContent = state.playing ? 'анимация' : 'пауза';
+        controls.play.innerHTML = state.playing ? '❚❚&nbsp; Пауза' : '▶&nbsp; Старт';
+        app.classList.toggle('paused', !state.playing);
+        document.querySelectorAll('.preset').forEach(button => {
+          button.classList.toggle('active', Math.abs(state.factor - Number(button.dataset.factor)) < .012);
+        });
+      }
+
+      function resize() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.round(rect.width * dpr));
+        const height = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+          canvas.style.width = `${rect.width}px`;
+          canvas.style.height = `${rect.height}px`;
+        }
+      }
+
+      function point(index, radius, cx, cy, rotation = -Math.PI / 2) {
+        const angle = rotation + (index / state.divisions) * Math.PI * 2;
+        return [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius];
+      }
+
+      function draw(time) {
+        resize();
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        const w = canvas.width;
+        const h = canvas.height;
+        const dt = Math.min(.05, Math.max(0, (time - state.lastTime) / 1000));
+        state.lastTime = time;
+
+        if (dt > 0) {
+          state.fpsSmooth += ((1 / dt) - state.fpsSmooth) * .05;
+          state.fps = Math.min(99, Math.round(state.fpsSmooth));
+        }
+
+        if (state.playing) {
+          if (state.progress < state.divisions) {
+            state.progress = Math.min(state.divisions, state.progress + dt * state.speed * Math.max(44, state.divisions * .58));
+            if (state.progress >= state.divisions) state.holdUntil = time + 850;
+          } else if (state.evolve && time > state.holdUntil) {
+            state.factor = (state.factor + dt * state.speed * .072) % 12;
+            controls.factor.value = state.factor;
+          }
+        }
+
+        ctx.clearRect(0, 0, w, h);
+        const cx = w / 2;
+        const cy = h / 2 + 11 * dpr;
+        const radius = Math.max(20, Math.min(w, h) * .385);
+        const drawn = Math.min(state.divisions, Math.ceil(state.progress));
+        const hueOffset = (state.factor * 28 + time * .003) % 360;
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        const aura = ctx.createRadialGradient(cx, cy, radius * .18, cx, cy, radius * 1.18);
+        aura.addColorStop(0, `hsla(${(hueOffset + 255) % 360}, 95%, 62%, ${.025 + state.glow * .025})`);
+        aura.addColorStop(.72, `hsla(${(hueOffset + 180) % 360}, 95%, 58%, ${.045 + state.glow * .04})`);
+        aura.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius * 1.19, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = Math.max(.48 * dpr, (1.02 - state.divisions / 950) * dpr);
+        ctx.lineCap = 'round';
+        ctx.shadowBlur = state.glow * 6 * dpr;
+
+        for (let x = 0; x < drawn; x++) {
+          const y = (x * state.factor) % state.divisions;
+          const a = point(x, radius, cx, cy);
+          const b = point(y, radius, cx, cy);
+          const hue = (hueOffset + (x / state.divisions) * 92) % 360;
+          const alpha = .18 + state.glow * .34;
+          ctx.strokeStyle = `hsla(${hue}, 92%, 67%, ${alpha})`;
+          ctx.shadowColor = `hsla(${hue}, 95%, 63%, ${state.glow * .36})`;
+          ctx.beginPath();
+          ctx.moveTo(a[0], a[1]);
+          ctx.lineTo(b[0], b[1]);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.save();
+        ctx.lineWidth = .82 * dpr;
+        ctx.strokeStyle = 'rgba(206, 222, 255, .24)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const dotStep = state.divisions > 260 ? 2 : 1;
+        const dotRadius = state.divisions > 300 ? .42 * dpr : .66 * dpr;
+        ctx.fillStyle = 'rgba(235, 243, 255, .72)';
+        for (let i = 0; i < state.divisions; i += dotStep) {
+          const p = point(i, radius, cx, cy);
+          ctx.beginPath();
+          ctx.arc(p[0], p[1], dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (drawn > 0 && drawn < state.divisions) {
+          const x = drawn - 1;
+          const y = (x * state.factor) % state.divisions;
+          [point(x, radius, cx, cy), point(y, radius, cx, cy)].forEach((p, i) => {
+            ctx.fillStyle = i ? '#ff67c5' : '#68f4ff';
+            ctx.shadowColor = ctx.fillStyle;
+            ctx.shadowBlur = 14 * dpr;
+            ctx.beginPath();
+            ctx.arc(p[0], p[1], 3.2 * dpr, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+        ctx.restore();
+
+        $('linesStat').textContent = `${drawn} / ${state.divisions}`;
+        $('fpsStat').textContent = state.fps;
+        syncUI();
+        requestAnimationFrame(draw);
+      }
+
+      function restart(hold = 700) {
+        state.progress = 0;
+        state.holdUntil = performance.now() + hold;
+      }
+
+      controls.divisions.addEventListener('input', () => {
+        state.divisions = Number(controls.divisions.value);
+        restart(250);
+      });
+
+      controls.factor.addEventListener('input', () => {
+        state.factor = Number(controls.factor.value);
+        state.progress = state.divisions;
+        state.holdUntil = performance.now() + 1500;
+      });
+
+      controls.speed.addEventListener('input', () => state.speed = Number(controls.speed.value));
+      controls.glow.addEventListener('input', () => state.glow = Number(controls.glow.value) / 100);
+      controls.evolve.addEventListener('change', () => state.evolve = controls.evolve.checked);
+
+      document.querySelectorAll('.preset').forEach(button => {
+        button.addEventListener('click', () => {
+          state.factor = Number(button.dataset.factor);
+          controls.factor.value = state.factor;
+          state.playing = true;
+          restart(1000);
+          syncUI();
+        });
+      });
+
+      controls.play.addEventListener('click', () => {
+        state.playing = !state.playing;
+        syncUI();
+      });
+
+      controls.random.addEventListener('click', () => {
+        state.factor = Number((.5 + Math.random() * 10.8).toFixed(3));
+        controls.factor.value = state.factor;
+        state.playing = true;
+        restart(500);
+        syncUI();
+      });
+
+      controls.fullscreen.addEventListener('click', async () => {
+        try {
+          if (!document.fullscreenElement) await stage.requestFullscreen();
+          else await document.exitFullscreen();
+        } catch (_) { /* fullscreen may be blocked by the browser */ }
+      });
+
+      stage.addEventListener('pointerdown', (event) => {
+        if (event.target !== canvas) return;
+        state.dragging = true;
+        state.dragStartX = event.clientX;
+        state.dragStartFactor = state.factor;
+        canvas.setPointerCapture(event.pointerId);
+      });
+
+      stage.addEventListener('pointermove', (event) => {
+        if (!state.dragging) return;
+        const width = Math.max(1, stage.clientWidth);
+        state.factor = (state.dragStartFactor + (event.clientX - state.dragStartX) / width * 4 + 12) % 12;
+        controls.factor.value = state.factor;
+        state.progress = state.divisions;
+        state.holdUntil = performance.now() + 1500;
+      });
+
+      const stopDrag = () => state.dragging = false;
+      stage.addEventListener('pointerup', stopDrag);
+      stage.addEventListener('pointercancel', stopDrag);
+
+      addEventListener('keydown', (event) => {
+        if (event.target.matches('input, button')) return;
+        if (event.code === 'Space') { event.preventDefault(); controls.play.click(); }
+        if (event.key.toLowerCase() === 'r') controls.random.click();
+        if (event.key.toLowerCase() === 'f') controls.fullscreen.click();
+      });
+
+      new ResizeObserver(resize).observe(stage);
+      syncUI();
+      requestAnimationFrame(draw);
+    })();
+  </script>
+</body>
+</html>
